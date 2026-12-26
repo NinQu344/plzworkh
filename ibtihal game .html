@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>The Lost Christmas Star — For Ibtihal</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#10172b;color:#f8f0ff;font-family:system-ui,Segoe UI,sans-serif;touch-action:none}
+canvas{display:block;width:100vw;height:100vh;image-rendering:pixelated}
+#hud{position:fixed;top:10px;left:10px;right:10px;display:flex;justify-content:space-between;gap:8px;pointer-events:none}
+.pill{background:#18213ddd;border:2px solid #7d83b8;border-radius:13px;padding:7px 10px;font-weight:800;font-size:clamp(11px,2.6vw,15px);box-shadow:0 3px 0 #0b1020}
+#quest{position:fixed;top:57px;left:50%;transform:translateX(-50%);max-width:90%;text-align:center;background:#18213ddd;border:1px solid #8990c7;border-radius:12px;padding:7px 12px;font-size:12px;font-weight:700;pointer-events:none}
+#toast{position:fixed;top:104px;left:50%;transform:translateX(-50%);background:#fff1cf;color:#332b50;border:2px solid white;border-radius:13px;padding:8px 14px;font-weight:900;opacity:0;transition:opacity .2s;pointer-events:none;text-align:center;max-width:90%}
+#controls{position:fixed;bottom:13px;left:0;right:0;display:flex;justify-content:space-between;align-items:end;padding:0 13px;pointer-events:none}
+.pad{display:grid;grid-template-columns:54px 54px 54px;grid-template-rows:54px 54px;gap:5px;pointer-events:auto}
+.ctrl{border:2px solid #aab2e8;background:#202b4de8;color:#fff;border-radius:14px;font-size:23px;font-weight:900;display:grid;place-items:center;user-select:none;touch-action:none;box-shadow:0 3px 0 #0a1023}
+.ctrl[data-k=up]{grid-column:2;grid-row:1}.ctrl[data-k=left]{grid-column:1;grid-row:2}.ctrl[data-k=down]{grid-column:2;grid-row:2}.ctrl[data-k=right]{grid-column:3;grid-row:2}
+.actions{display:flex;gap:9px;pointer-events:auto;align-items:end}.action{width:67px;height:67px;border-radius:50%;background:#8e65b8;border:3px solid #e2c8ff;font-size:12px;line-height:1.1;text-align:center;color:white;font-weight:900;box-shadow:0 4px 0 #48345f}
+#overlay{position:fixed;inset:0;z-index:5;display:flex;align-items:center;justify-content:center;padding:16px;background:#090f20d9}
+.panel{width:min(540px,100%);max-height:92vh;overflow:auto;text-align:center;padding:24px 20px;border:3px solid #a6a7df;border-radius:25px;background:linear-gradient(155deg,#202c50,#302447);box-shadow:0 0 40px #8f75c966}
+h1{font-size:clamp(28px,7vw,43px);line-height:1.05;color:#ffe2a8;margin:8px 0 12px}h2{color:#ffd9a0;margin:4px}
+p{line-height:1.5;font-weight:600;color:#eee8ff}
+button{border:0;border-radius:14px;padding:12px 19px;margin:7px;background:#e6a5c9;color:#281b3c;font-weight:950;font-size:16px;box-shadow:0 4px 0 #995e91}
+button:active{transform:translateY(2px);box-shadow:0 2px 0 #995e91}
+.custom{width:100%;resize:vertical;border:2px solid #7776a8;border-radius:10px;padding:9px;background:#111a32;color:#fff1dc;font:600 13px system-ui;line-height:1.4}.custom:focus{outline:2px solid #e6a5c9}
+#sound{position:fixed;right:10px;top:105px;z-index:2;border-radius:10px;padding:7px 10px;margin:0;font-size:12px}
+@media(min-width:850px){#controls{opacity:.62}.ctrl:hover,.action:hover{opacity:1}}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="hud"><div class="pill">✦ <span id="shards">0</span>/9</div><div class="pill" id="area">🌲 Whispering Woods</div><div class="pill">🎁 <span id="gifts">0</span>/3</div></div>
+<div id="quest">Find the three lost star shards.</div>
+<button id="sound">♫ Sound on</button><div id="toast"></div>
+<div id="controls">
+ <div class="pad">
+  <div class="ctrl" data-k="up">▲</div><div class="ctrl" data-k="left">◀</div><div class="ctrl" data-k="down">▼</div><div class="ctrl" data-k="right">▶</div>
+ </div>
+ <div class="actions"><button class="action" id="talk">TALK<br> / OPEN</button><button class="action" id="map">MAP</button></div>
+</div>
+<div id="overlay"><div class="panel" id="panel">
+ <div style="font-size:54px">🌙 ✨ 🎄</div><h1>The Lost Christmas Star</h1><h2>A mysterious little adventure</h2>
+ <p>For Ibtihal 💗</p>
+ <p>On Christmas Eve, the great star above the village disappeared. Explore three enchanted worlds, meet their keepers, collect nine magical star shards and bring the light home.</p>
+ <p>Each star holds a little message, and the final star unlocks a personal Christmas letter written just for you. ❤️</p>
+ <p>Move with WASD / arrow keys or the mobile pad. Press Space / E or TALK to interact.</p>
+ <button id="begin">BEGIN THE JOURNEY</button><p style="font-size:11px;opacity:.7">A little Christmas adventure made for Ibtihal · One HTML file</p>
+</div></div>
+<script>
+(()=>{
+const canvas=document.getElementById('c'),ctx=canvas.getContext('2d');
+let W=960,H=540,dpr=1;
+function resize(){dpr=Math.min(devicePixelRatio||1,2);canvas.width=innerWidth*dpr;canvas.height=innerHeight*dpr;W=canvas.width;H=canvas.height;ctx.imageSmoothingEnabled=false}
+addEventListener('resize',resize);resize();
+const $=id=>document.getElementById(id);
+const input={up:false,down:false,left:false,right:false};let game=false,area=0,player,cam={x:0,y:0},tick=0,shards=0,gifts=0,inventory=[],near=null,dialog=null,particles=[],audio=null,sound=true,musicTimer=null,musicStep=0,last=0;
+const maps=[
+ {name:'🌲 Whispering Woods',w:1500,h:900,ground:'#243e48',accent:'#41675c',start:[110,130],exit:[1370,770],npcs:[{x:420,y:310,name:'The Lantern Keeper',emoji:'🧙',line:'The forest has forgotten its Christmas song. Find three star shards hidden among the old trees. The light will show you the path.'}],objects:[{x:180,y:300,type:'shard'},{x:730,y:190,type:'shard'},{x:1190,y:610,type:'shard'},{x:330,y:700,type:'gift'},{x:890,y:480,type:'sign',text:'The oldest trees remember every kind act.'},{x:1320,y:720,type:'portal'}],trees:[[260,150],[600,120],[980,160],[1330,260],[180,570],[540,540],[920,700],[1170,370],[420,830],[760,820]]},
+ {name:'🕯️ Frostglass Ruins',w:1500,h:900,ground:'#33344f',accent:'#6b668b',start:[110,760],exit:[1370,130],npcs:[{x:760,y:450,name:'The Snow Archivist',emoji:'🦉',line:'You carry the forest light. The ruins hide memories in their quiet corners. Gather three more shards, and take this little gift for the road.'}],objects:[{x:260,y:210,type:'shard'},{x:1110,y:300,type:'shard'},{x:570,y:760,type:'shard'},{x:1240,y:720,type:'gift'},{x:340,y:470,type:'sign',text:'A kind heart is a lantern no winter can dim.'},{x:1360,y:160,type:'portal'}],trees:[[250,370],[500,180],[900,190],[1260,480],[300,770],[980,730],[680,630]]},
+ {name:'🌌 The Starfall Summit',w:1500,h:900,ground:'#202744',accent:'#454d78',start:[110,760],exit:[1370,130],npcs:[{x:750,y:450,name:'The Star Guardian',emoji:'🦌',line:'The final pieces are close. When the star shines again, remember: the brightest magic is the happiness we share.'}],objects:[{x:300,y:220,type:'shard'},{x:1080,y:180,type:'shard'},{x:740,y:760,type:'shard'},{x:270,y:690,type:'gift'},{x:1180,y:570,type:'sign',text:'Follow the starlight. Your story is almost home.'},{x:1370,y:150,type:'portal'}],trees:[[230,440],[530,180],[930,290],[1270,420],[500,720],[1010,750],[760,170]]}
+];
+function initArea(i){area=i;let m=maps[i];player={x:m.start[0],y:m.start[1],w:27,h:34,speed:2.45,face:1,step:0};m.objects.forEach(o=>{if(o.type==='shard'||o.type==='gift')o.got=false});cam.x=cam.y=0;near=null;updateHUD()}
+function updateHUD(){$('shards').textContent=shards;$('gifts').textContent=gifts;$('area').textContent=maps[area].name}
+function toast(s){let el=$('toast');el.textContent=s;el.style.opacity=1;clearTimeout(toast.t);toast.t=setTimeout(()=>el.style.opacity=0,1800)}
+function audioInit(){if(!audio)audio=new(window.AudioContext||window.webkitAudioContext)();if(audio.state==='suspended')audio.resume()}
+function tone(f=500,d=.13,type='sine',v=.035){if(!sound)return;try{audioInit();let o=audio.createOscillator(),g=audio.createGain();o.type=type;o.frequency.value=f;g.gain.setValueAtTime(v,audio.currentTime);g.gain.exponentialRampToValueAtTime(.001,audio.currentTime+d);o.connect(g);g.connect(audio.destination);o.start();o.stop(audio.currentTime+d)}catch(e){}}
+function music(){if(!game||!sound)return;let n=[392,523,659,523,440,587,698,587,392,494,587,784,698,587,494,440];tone(n[musicStep++%n.length],.42,'sine',.012);musicTimer=setTimeout(music,520)}
+$('sound').onclick=()=>{sound=!sound;$('sound').textContent=sound?'♫ Sound on':'♫ Sound off';if(sound){audioInit();music()}else clearTimeout(musicTimer)};
+function showDialog(title,body,choices){let wasPlaying=game;game=false;dialog={title,body,choices:choices||['Continue'],wasPlaying};let panel=$('panel');panel.innerHTML=`<div style="font-size:40px">✨</div><h1 style="font-size:30px">${title}</h1><p>${body}</p><div>${dialog.choices.map((x,i)=>`<button data-choice="${i}">${x}</button>`).join('')}</div>`;$('overlay').style.display='flex';panel.querySelectorAll('button').forEach(b=>b.onclick=()=>{let n=+b.dataset.choice;closeDialog(n)})}
+function closeDialog(n){let d=dialog;dialog=null;$('overlay').style.display='none';if(d&&d.onChoose)d.onChoose(n);if(d&&d.wasPlaying&&game!==false){game=true;last=performance.now();requestAnimationFrame(loop)}else if(d&&d.wasPlaying&&area<3){game=true;last=performance.now();requestAnimationFrame(loop)}}
+function burst(x,y,color='#ffe6a0'){for(let i=0;i<12;i++)particles.push({x,y,vx:(Math.random()-.5)*3,vy:(Math.random()-.5)*3-1,life:35,color})}
+function dist(a,b){return Math.hypot(a.x-b.x,a.y-b.y)}
+function interact(){if(!game||dialog)return;let m=maps[area],px=player.x+13,py=player.y+18;
+ let candidates=[...m.npcs.map(o=>({...o,type:'npc'})),...m.objects.filter(o=>!o.got||o.type==='portal'||o.type==='sign').map(o=>({...o}))];
+ let obj=candidates.sort((a,b)=>dist({x:px,y:py},a)-dist({x:px,y:py},b))[0];if(!obj||dist({x:px,y:py},obj)>75){toast('Nothing nearby to interact with.');return}
+ if(obj.type==='npc'){showDialog(obj.name,obj.line,['Thank you!']);return}
+ if(obj.type==='sign'){showDialog('A quiet message',obj.text,['Keep exploring']);return}
+ if(obj.type==='gift'){obj.got=true;gifts++;updateHUD();burst(obj.x,obj.y,'#ffacd5');tone(740,.2,'triangle');toast('You found a little Christmas gift! 🎁');return}
+ if(obj.type==='shard'){if(!obj.got){obj.got=true;shards++;updateHUD();burst(obj.x,obj.y);tone(880,.22,'triangle');toast('Star shard collected! ✦')}return}
+ if(obj.type==='portal'){if(shards<(area+1)*3){showDialog('The gate is sleeping',`The portal needs ${((area+1)*3)-shards} more star shard(s). Listen for their glow.`,['I will find them']);return}
+ if(area<2){showDialog('A path between worlds',`The star remembers your kindness. Travel onward to ${maps[area+1].name}?`,['Travel','Not yet']);dialog.onChoose=n=>{if(n===0){initArea(area+1);toast('A new world awaits...');tone(660,.3,'sine')}}}
+ else finish();}}
+function finish(){game=false;clearTimeout(musicTimer);let safeLetter=finalLetter.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/\\n/g,'<br>');showDialog('The Christmas Star is home!','You restored the light, Ibtihal. Every shard glows with a little kindness you found along the way.<br><br>✦ Star shards: '+shards+'/9<br>🎁 Gifts: '+gifts+'/3<br><br><b>Your Christmas letter 💌</b><br><div style="white-space:normal;text-align:left;background:#fff8e9;color:#342b48;padding:14px;border-radius:12px;margin-top:10px">'+safeLetter+'</div>',['Play again']);dialog.onChoose=()=>{shards=0;gifts=0;maps.forEach(m=>m.objects.forEach(o=>o.got=false));initArea(0);game=true;last=performance.now();music();requestAnimationFrame(loop)}}
+$('talk').onclick=interact;
+$('map').onclick=()=>{if(!game)return;showDialog('The enchanted map',maps.map((m,i)=>(i===area?'📍 ':'✧ ')+m.name+(i<area?' — explored':'')).join('<br>')+'<br><br>Current goal: collect the glowing star shards and find the portal.', ['Back']);};
+function set(k,v){input[k]=v}
+addEventListener('keydown',e=>{let k=e.key.toLowerCase();if(['arrowup','arrowdown','arrowleft','arrowright',' ','e','enter'].includes(k))e.preventDefault();if(k==='arrowup'||k==='w')set('up',true);if(k==='arrowdown'||k==='s')set('down',true);if(k==='arrowleft'||k==='a')set('left',true);if(k==='arrowright'||k==='d')set('right',true);if(k===' '||k==='e'||k==='enter')interact()});
+addEventListener('keyup',e=>{let k=e.key.toLowerCase();if(k==='arrowup'||k==='w')set('up',false);if(k==='arrowdown'||k==='s')set('down',false);if(k==='arrowleft'||k==='a')set('left',false);if(k==='arrowright'||k==='d')set('right',false)});
+document.querySelectorAll('.ctrl').forEach(el=>{let k=el.dataset.k;el.addEventListener('pointerdown',e=>{e.preventDefault();el.setPointerCapture(e.pointerId);set(k,true)});['pointerup','pointercancel','lostpointercapture'].forEach(ev=>el.addEventListener(ev,()=>set(k,false)))});
+$('begin').onclick=()=>{audioInit();$('overlay').style.display='none';game=true;shards=0;gifts=0;maps.forEach(m=>m.objects.forEach(o=>o.got=false));initArea(0);last=performance.now();music();requestAnimationFrame(loop)};
+function drawTree(x,y,seed){ctx.fillStyle='#182c35';ctx.fillRect(x-6,y+15,12,24);for(let j=0;j<3;j++){ctx.fillStyle=area===2?'#39476c':'#245349';ctx.beginPath();ctx.moveTo(x,y-58+j*25);ctx.lineTo(x-36+j*7,y+5+j*17);ctx.lineTo(x+36-j*7,y+5+j*17);ctx.fill()}ctx.fillStyle='#ffd88c';ctx.fillRect(x-3,y-52,6,6);if(seed%2===0){ctx.fillStyle='#ed9ac6';ctx.fillRect(x-20,y-7,7,7);ctx.fillRect(x+13,y-28,7,7)}}
+function draw(){let sx=W/960,sy=H/540;ctx.setTransform(sx,0,0,sy,0,0);let m=maps[area];ctx.fillStyle=area===2?'#171d39':area===1?'#252840':'#172d37';ctx.fillRect(0,0,960,540);
+ // stars / moon
+ for(let i=0;i<70;i++){let x=(i*137+tick*.12)%960,y=(i*71)%330;ctx.fillStyle=i%4===0?'#ffe7ae':'#c9d4ff';ctx.fillRect(x,y,2,2)}
+ ctx.fillStyle='#f7e5c5';ctx.beginPath();ctx.arc(810,85,31,0,7);ctx.fill();ctx.fillStyle=area===2?'#171d39':area===1?'#252840':'#172d37';ctx.beginPath();ctx.arc(823,75,28,0,7);ctx.fill();
+ ctx.save();ctx.translate(-cam.x,-cam.y);
+ ctx.fillStyle=m.ground;ctx.fillRect(0,0,m.w,m.h);
+ // softly patterned ground
+ for(let y=30;y<m.h;y+=72)for(let x=25;x<m.w;x+=88){ctx.fillStyle=area===1?'#55547355':'#8cb6a022';ctx.fillRect(x+(y%3)*9,y,3,3)}
+ // winding path
+ ctx.strokeStyle=area===2?'#66749c':'#6e8b87';ctx.lineWidth=72;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(90,160);ctx.bezierCurveTo(350,120,350,500,700,450);ctx.bezierCurveTo(1050,400,1000,760,1400,760);ctx.stroke();
+ m.trees.forEach((p,i)=>drawTree(p[0],p[1],i));
+ // small glowing lamps
+ for(let x=100;x<m.w;x+=230){ctx.fillStyle='#6b4d59';ctx.fillRect(x,370,5,40);ctx.fillStyle='#ffe4a1';ctx.beginPath();ctx.arc(x+2,366,8+Math.sin(tick*.05+x)*2,0,7);ctx.fill()}
+ for(let o of m.objects){if(o.type==='shard'&&!o.got){ctx.save();ctx.translate(o.x,o.y+Math.sin(tick*.06+o.x)*5);ctx.rotate(tick*.02);ctx.fillStyle='#ffe7a0';ctx.beginPath();ctx.moveTo(0,-13);ctx.lineTo(9,0);ctx.lineTo(0,13);ctx.lineTo(-9,0);ctx.fill();ctx.fillStyle='#fff';ctx.fillRect(-2,-5,3,6);ctx.restore()}
+ else if(o.type==='gift'&&!o.got){ctx.fillStyle='#c96f9e';ctx.fillRect(o.x-12,o.y-9,24,20);ctx.fillStyle='#ffe2a5';ctx.fillRect(o.x-3,o.y-9,6,20);ctx.fillRect(o.x-12,o.y-2,24,5);ctx.fillStyle='#f4b6d7';ctx.fillRect(o.x-9,o.y-15,9,7);ctx.fillRect(o.x+1,o.y-15,9,7)}
+ else if(o.type==='sign'){ctx.fillStyle='#775b53';ctx.fillRect(o.x-4,o.y-3,8,28);ctx.fillStyle='#b68a70';ctx.fillRect(o.x-25,o.y-18,50,20);ctx.fillStyle='#ffe5bb';ctx.fillRect(o.x-3,o.y-13,6,5)}
+ else if(o.type==='portal'){ctx.strokeStyle='#bba3ff';ctx.lineWidth=5;ctx.beginPath();ctx.ellipse(o.x,o.y,24,38,0,0,7);ctx.stroke();ctx.fillStyle='#c9b5ff55';ctx.beginPath();ctx.ellipse(o.x,o.y,19,32,0,0,7);ctx.fill()}}
+ for(let n of m.npcs){ctx.fillStyle='#16172c';ctx.fillRect(n.x-12,n.y-4,25,30);ctx.fillStyle='#d8c4f5';ctx.fillRect(n.x-10,n.y-22,21,20);ctx.font='23px serif';ctx.textAlign='center';ctx.fillText(n.emoji,n.x,n.y-17);ctx.fillStyle='#fff0d0';ctx.font='11px system-ui';ctx.fillText(n.name,n.x,n.y+42)}
+ // player
+ let p=player;ctx.fillStyle='#10142588';ctx.beginPath();ctx.ellipse(p.x+14,p.y+34,13,4,0,0,7);ctx.fill();ctx.fillStyle='#e3a0c5';ctx.fillRect(p.x+4,p.y+13,20,18);ctx.fillStyle='#f6d1b7';ctx.fillRect(p.x+4,p.y,20,17);ctx.fillStyle='#49364c';ctx.fillRect(p.x+2,p.y-3,23,7);ctx.fillRect(p.x+3,p.y+3,5,9);ctx.fillStyle='#f6d1b7';ctx.fillRect(p.x+8,p.y+7,3,3);ctx.fillRect(p.x+18,p.y+7,3,3);ctx.fillStyle='#704b5e';ctx.fillRect(p.x+5,p.y+30,7,5);ctx.fillRect(p.x+17,p.y+30,7,5);ctx.fillStyle='#f1d79d';ctx.fillRect(p.x+3,p.y+16,22,4);
+ ctx.restore();
+ // falling snow
+ for(let i=0;i<45;i++){let x=(i*191+tick*(.3+i%3*.2))%960,y=(i*83+tick*(.5+i%2))%540;ctx.fillStyle='#e7efff99';ctx.fillRect(x,y,2,3)}
+ for(let q of particles){ctx.fillStyle=q.color;ctx.fillRect(q.x-cam.x,q.y-cam.y,4,4)}
+ // interaction hint
+ if(near){ctx.fillStyle='#fff0ce';ctx.font='bold 13px system-ui';ctx.textAlign='center';ctx.fillText('E / TALK',near.x-cam.x,near.y-cam.y-34)}
+}
+function update(dt){tick+=dt*60;let m=maps[area],p=player;let dx=(input.right?1:0)-(input.left?1:0),dy=(input.down?1:0)-(input.up?1:0);if(dx&&dy){dx*=.707;dy*=.707}p.x+=dx*p.speed*dt*60;p.y+=dy*p.speed*dt*60;p.x=Math.max(25,Math.min(m.w-25,p.x));p.y=Math.max(30,Math.min(m.h-30,p.y));if(dx||dy){p.step+=dt*12;if(dx)p.face=dx>0?1:-1}
+ cam.x=Math.max(0,Math.min(m.w-960,p.x-470));cam.y=Math.max(0,Math.min(m.h-540,p.y-260));
+ let px=p.x+13,py=p.y+17;near=null;let all=[...m.npcs,...m.objects.filter(o=>o.type==='sign'||o.type==='portal'||!o.got)];let best=80;for(let o of all){let d=dist({x:px,y:py},o);if(d<best){best=d;near=o}}
+ // auto pickup shards and gifts when close enough
+ for(let o of m.objects){if((o.type==='shard'||o.type==='gift')&&!o.got&&dist({x:px,y:py},o)<25){o.got=true;if(o.type==='shard'){let messageIndex=shards;shards++;tone(880,.2,'triangle');burst(o.x,o.y);updateHUD();showDialog('A message inside the star ✦',starMessages[messageIndex]||'A little reminder that you are special. ✨',['Keep this message']);dialog.onChoose=()=>{}}else{gifts++;tone(660,.2,'sine');toast('A little gift for Ibtihal 🎁');burst(o.x,o.y);updateHUD()}}}
+ particles.forEach(q=>{q.x+=q.vx;q.y+=q.vy;q.life--});particles=particles.filter(q=>q.life>0);
+ $('quest').textContent=shards<9?'Quest: find the glowing star shards ('+shards+'/9) · Gifts found: '+gifts+'/3':'Quest: find the glowing portal and restore Christmas ✨';
+}
+function loop(t){if(!game)return;let dt=Math.min((t-last)/1000,.04);last=t;update(dt);draw();requestAnimationFrame(loop)}
+initArea(0);
+})();
+</script>
+</body>
+</html>
